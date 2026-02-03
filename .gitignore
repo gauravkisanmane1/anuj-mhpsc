@@ -1,0 +1,203 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# The .vscode folder contains launch configuration and tasks you configure in
+# VS Code which you may wish to be included in version control, so this line
+# is commented out by default.
+#.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android Studio will place build artifacts here
+/android/app/debug
+/android/app/profile
+/android/app/release
+
+
+# =========================
+# Django REST API
+# =========================
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+venv/
+.venv/
+env/
+ENV/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+dist/
+build/
+*.egg-info/
+.eggs/
+
+# Django
+*.pyc
+db.sqlite3
+db.sqlite3-journal
+/static/
+/media/
+locale/
+
+# Celery
+celerybeat-schedule
+celerybeat.pid
+
+# Coverage
+htmlcov/
+.coverage
+.coverage.*
+.pytest_cache/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# =========================
+# React
+# =========================
+
+# Dependencies
+node_modules/
+
+# Build output
+/build/
+/dist/
+/out/
+
+# Environment
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Cache
+.next/
+.cache/
+
+# Testing
+coverage/
+
+# =========================
+# Flutter
+# =========================
+
+# Build
+build/
+flutter/ephemeral/
+
+# Pub cache
+.dart_tool/
+.packages
+.pub-cache/
+
+# iOS
+ios/.flutter-plugins
+ios/.flutter-plugins-dependencies
+ios/Flutter/Flutter.framework
+ios/Runner/GeneratedPluginConfiguration.m
+ios/Runner/Runner.xcodeproj/project.pbxproj
+ios/Runner/Runner.xcodeproj/project.xcworkspace/contents.xcworkspacedata
+ios/Runner/Runner.xcodeproj/xcuserdata/
+ios/Runner/Runner.xcworkspace/xcuserdata/
+ios/Podfile.lock
+ios/Pods/
+
+# Android
+android/
+!android/gradle/wrapper/gradle-wrapper.properties
+!android/app/src/main/AndroidManifest.xml
+!android/app/src/main/java/
+!android/app/src/main/res/
+
+# Web
+web/flutter_service_worker.js
+
+# Linux
+linux/flutter/ephemeral/
+
+# macOS
+macos/.flutter-plugins
+macos/.flutter-plugins-dependencies
+macos/Runner/GeneratedPluginConfiguration.swift
+macos/Runner/Runner.xcodeproj/project.pbxproj
+macos/Runner/Runner.xcodeproj/project.xcworkspace/contents.xcworkspacedata
+macos/Pods/
+macos/Podfile.lock
+
+# Windows
+windows/flutter/ephemeral/
+windows/runner/CMakeCache.txt
+windows/runner/cmake_install.cmake
+windows/runner/Makefile
+windows/runner/CMakeFiles/
+
+# =========================
+# Common / OS / IDE
+# =========================
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE & Editors
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.editorconfig
+
+# Logs
+*.log
