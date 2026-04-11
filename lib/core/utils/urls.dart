@@ -1,8 +1,8 @@
 class BaseUrls {
   // static String ip = "http://13.126.88.39:9000";
-  static String ip = "http://13.126.88.39:9000"; // deevelopment
+  //static String ip = "http://13.126.88.39:9000"; // deevelopment
 
- // static String ip = "http://13.126.88.39:8005"; // Productiong
+ static String ip = "http://13.126.88.39:8005"; // Productiong
 
   // Auth
   static String login = "$ip/api/auth/login/";

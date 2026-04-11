@@ -6,6 +6,7 @@ import 'package:mhpsc/features/splash/splash_screen.dart';
 import 'features/dashboard/dashboard_screen.dart';
 import 'features/inspection/inspection_schedule_screen.dart';
 import 'features/auth/login_screen.dart';
+import 'core/widgets/connectivity_listener.dart';
 
 
 void main() {
@@ -62,6 +63,9 @@ class SiteEngineerApp extends StatelessWidget {
           contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         ),
       ),
+      builder: (context, child) {
+        return ConnectivityListener(child: child!);
+      },
       // Start with splash screen
       home: SplashScreen(),
       routes: {

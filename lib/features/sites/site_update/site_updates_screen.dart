@@ -1516,12 +1516,9 @@
 
 
 
+
 import 'dart:convert';
 import 'dart:io';
-import 'package:mhpsc/features/sites/site_update/widgets%20/form_section_label.dart';
-import 'package:mhpsc/features/sites/site_update/widgets%20/project_status_toggle.dart';
-import 'package:mhpsc/features/sites/site_update/widgets%20/site_visit_list.dart';
-import 'package:mhpsc/features/sites/site_update/widgets%20/site_visit_submit_button.dart';
 import 'package:url_launcher/url_launcher.dart'; // Re-added
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
@@ -1529,17 +1526,12 @@ import 'package:http/http.dart' as http;
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:mhpsc/core/utils/urls.dart';
 import 'package:mhpsc/core/theme/app_palette.dart';
 import '../../../core/utils/token_manager.dart';
-
-
-class SiteUpdateConstants {
-  static const int maxImages = 6;
-  static const double imageMaxWidth = 1920.0;
-  static const double imageMaxHeight = 1080.0;
-  static const int imageQuality = 80;
-}
+import 'widgets /site_update_widgets.dart';
+import 'widgets /recent_updates_widgets.dart';
 
 class SiteUpdatesScreen extends StatefulWidget {
   @override
@@ -1562,6 +1554,7 @@ class _SiteUpdatesScreenState extends State<SiteUpdatesScreen> {
   Map<String, List<Map<String, dynamic>>> projectMap = {};
 
   List<XFile> selectedImages = [];
+  List<File> inspectionNoteFiles = []; // For inspection notes
   bool isLoading = true;
   bool isLoadingDistricts = false;
   bool isLoadingProjects = false;
@@ -1814,6 +1807,77 @@ class _SiteUpdatesScreenState extends State<SiteUpdatesScreen> {
     }
   }
 
+  // Function to pick inspection note based on project phase
+  void _addInspectionNoteImage() async {
+    if (selectedProject == null || selectedProject == 'Select Project' || selectedProjectPhase == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Please select a project first'), backgroundColor: Palette.error));
+      return;
+    }
+    if (inspectionNoteFiles.length >= 1) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Maximum 1 file allowed'), backgroundColor: Palette.error));
+      return;
+    }
+
+    try {
+      FilePickerResult? result = await FilePicker.platform.pickFiles(
+        allowMultiple: false,
+        type: FileType.custom,
+        allowedExtensions: ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'],
+      );
+
+      if (result != null) {
+        final List<File> files = result.paths
+            .where((path) => path != null)
+            .map((path) => File(path!))
+            .toList();
+
+        final filesToAdd = files.take(1).toList();
+
+        setState(() {
+          inspectionNoteFiles.clear(); // Ensure only 1 file is kept
+          inspectionNoteFiles.addAll(filesToAdd);
+        });
+
+        if (files.length > 1) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('Only 1 file added. Maximum 1 file allowed.'),
+            backgroundColor: Palette.warning,
+          ));
+        }
+      }
+    } catch (e) {
+      print('Error picking files: $e');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Error selecting files: $e'),
+        backgroundColor: Palette.error,
+      ));
+    }
+  }
+
+  void _showAddMoreInspectionNoteDialog() {
+    if (inspectionNoteFiles.length >= 1) return;
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text('Add More Files?', style: TextStyle(fontWeight: FontWeight.w600, color: Palette.textPrimary)),
+          content: Text('You can add ${1 - inspectionNoteFiles.length} more file.', style: TextStyle(color: Palette.textSecondary)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text('Done', style: TextStyle(color: Palette.textSecondary)),
+            ),
+            TextButton(
+              onPressed: () { Navigator.of(context).pop(); _addInspectionNoteImage(); },
+              child: Text('Add More', style: TextStyle(color: Palette.primary, fontWeight: FontWeight.w600)),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   // Function to pick images based on project phase
   void _addImage() async {
     // Check if project is selected
@@ -1830,7 +1894,7 @@ class _SiteUpdatesScreenState extends State<SiteUpdatesScreen> {
     }
 
     // Check if already at limit
-    if (selectedImages.length >= SiteUpdateConstants.maxImages) {
+    if (selectedImages.length >= 6) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Maximum 6 photos allowed'),
@@ -1841,33 +1905,17 @@ class _SiteUpdatesScreenState extends State<SiteUpdatesScreen> {
     }
 
     final ImagePicker picker = ImagePicker();
-    final remainingSlots = SiteUpdateConstants.maxImages - selectedImages.length;
+    final remainingSlots = 6 - selectedImages.length;
 
     try {
       if (selectedProjectPhase == 'ONGOING') {
-        // For ONGOING projects - use camera (multiple times)
-        final XFile? pickedFile = await picker.pickImage(
-          source: ImageSource.camera,
-          maxWidth: SiteUpdateConstants.imageMaxWidth,
-          maxHeight: SiteUpdateConstants.imageMaxHeight,
-          imageQuality: SiteUpdateConstants.imageQuality,
-        );
-
-        if (pickedFile != null) {
-          setState(() {
-            selectedImages.add(pickedFile);
-          });
-
-          // If there are remaining slots, ask if user wants to add more
-          if (selectedImages.length < SiteUpdateConstants.maxImages) {
-            _showAddMoreDialog();
-          }
-        }
+        // Show dialog choice
+        await _showImageSourceDialog();
       } else if (selectedProjectPhase == 'COMPLETED') {
         final List<XFile>? pickedFiles = await picker.pickMultiImage(
-          maxWidth: SiteUpdateConstants.imageMaxWidth,
-          maxHeight: SiteUpdateConstants.imageMaxHeight,
-          imageQuality: SiteUpdateConstants.imageQuality,
+          maxWidth: 1920,
+          maxHeight: 1080,
+          imageQuality: 80,
         );
 
         if (pickedFiles != null && pickedFiles.isNotEmpty) {
@@ -1880,7 +1928,7 @@ class _SiteUpdatesScreenState extends State<SiteUpdatesScreen> {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(
-                  'Only ${remainingSlots} photo(s) added. Maximum ${SiteUpdateConstants.maxImages} photos allowed.',
+                  'Only ${remainingSlots} photo(s) added. Maximum 6 photos allowed.',
                 ),
                 backgroundColor: Palette.warning,
               ),
@@ -1906,9 +1954,102 @@ class _SiteUpdatesScreenState extends State<SiteUpdatesScreen> {
     }
   }
 
+  Future<void> _showImageSourceDialog() async {
+    await showModalBottomSheet(
+      context: context,
+      backgroundColor: Palette.cardBackground,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => SafeArea(
+        child: Wrap(
+          children: <Widget>[
+            ListTile(
+              leading: Icon(Icons.photo_library, color: Palette.primary),
+              title: Text('Gallery', style: TextStyle(color: Palette.textPrimary)),
+              onTap: () {
+                Navigator.of(context).pop();
+                _pickImage(ImageSource.gallery);
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.photo_camera, color: Palette.primary),
+              title: Text('Camera', style: TextStyle(color: Palette.textPrimary)),
+              onTap: () {
+                Navigator.of(context).pop();
+                _pickImage(ImageSource.camera);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickImage(ImageSource source) async {
+    final ImagePicker picker = ImagePicker();
+    try {
+      if (source == ImageSource.gallery) {
+        // Using pickMultiImage for gallery to be more convenient
+        final List<XFile>? pickedFiles = await picker.pickMultiImage(
+          maxWidth: 1920,
+          maxHeight: 1080,
+          imageQuality: 80,
+        );
+
+        if (pickedFiles != null && pickedFiles.isNotEmpty) {
+          final remainingSlots = 6 - selectedImages.length;
+          final filesToAdd = pickedFiles.take(remainingSlots).toList();
+
+          setState(() {
+            selectedImages.addAll(filesToAdd);
+          });
+
+          if (pickedFiles.length > remainingSlots) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  'Only ${remainingSlots} photo(s) added. Maximum 6 photos allowed.',
+                ),
+                backgroundColor: Palette.warning,
+              ),
+            );
+          }
+        }
+      } else {
+        // Camera
+        final XFile? pickedFile = await picker.pickImage(
+          source: source,
+          maxWidth: 1920,
+          maxHeight: 1080,
+          imageQuality: 80,
+        );
+
+        if (pickedFile != null) {
+          setState(() {
+            selectedImages.add(pickedFile);
+          });
+
+          // If there are remaining slots, ask if user wants to add more
+          if (selectedImages.length < 6) {
+            _showAddMoreDialog();
+          }
+        }
+      }
+    } catch (e) {
+      print('Error picking image: $e');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error selecting image: $e'),
+          backgroundColor: Palette.error,
+        ),
+      );
+    }
+  }
+
   // Show dialog to add more photos (for ONGOING projects)
   void _showAddMoreDialog() {
-    if (selectedImages.length >= SiteUpdateConstants.maxImages) return;
+    if (selectedImages.length >= 6) return;
 
     showDialog(
       context: context,
@@ -1925,7 +2066,7 @@ class _SiteUpdatesScreenState extends State<SiteUpdatesScreen> {
             ),
           ),
           content: Text(
-            'You can add ${SiteUpdateConstants.maxImages - selectedImages.length} more photo(s).',
+            'You can add ${6 - selectedImages.length} more photo(s).',
             style: TextStyle(color: Palette.textSecondary),
           ),
           actions: [
@@ -2069,6 +2210,16 @@ class _SiteUpdatesScreenState extends State<SiteUpdatesScreen> {
       print("Request URL: ${request.url}");
       print("Request Fields: ${jsonEncode(request.fields)}");
 
+      // Add inspection note (Strictly ONE file)
+      if (inspectionNoteFiles.isNotEmpty) {
+        print("Adding inspection note: ${inspectionNoteFiles.first.path}");
+        var noteFile = await http.MultipartFile.fromPath(
+          'inspection_note',
+          inspectionNoteFiles.first.path,
+        );
+        request.files.add(noteFile);
+      }
+
       // Add images
       for (int i = 0; i < selectedImages.length; i++) {
         print("Adding image: ${selectedImages[i].path}");
@@ -2104,6 +2255,7 @@ class _SiteUpdatesScreenState extends State<SiteUpdatesScreen> {
         _descriptionController.clear();
         setState(() {
           selectedImages.clear();
+          inspectionNoteFiles.clear();
           selectedDate = 'Date';
         });
 
@@ -2128,8 +2280,20 @@ class _SiteUpdatesScreenState extends State<SiteUpdatesScreen> {
       }
     } catch (e) {
       print('API Exception: $e');
+      String errorMessage = 'Error: $e';
+
+      // Handle Network/Socket exceptions properly
+      if (e.toString().contains('SocketException') ||
+          e.toString().contains('Network is unreachable') ||
+          e.toString().contains('ClientException')) {
+        errorMessage = 'Network error. Please check your internet connection.';
+      }
+
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e'), backgroundColor: Palette.error),
+        SnackBar(
+          content: Text(errorMessage),
+          backgroundColor: Palette.error,
+        ),
       );
     } finally {
       setState(() {
@@ -2441,7 +2605,7 @@ class _SiteUpdatesScreenState extends State<SiteUpdatesScreen> {
 
 
                       // Toggle Switch for Pending/Completed
-                      ProjectStatusToggle(
+                      ToggleSwitchWidget(
                         isPendingSelected: isPendingSelected,
                         onToggle: (value) {
                           setState(() {
@@ -2453,6 +2617,7 @@ class _SiteUpdatesScreenState extends State<SiteUpdatesScreen> {
                             selectedProject = 'Select Project';
                             selectedProjectPhase = null;
                             selectedImages.clear();
+                            inspectionNoteFiles.clear();
                           });
                         },
                       ),
@@ -2461,7 +2626,7 @@ class _SiteUpdatesScreenState extends State<SiteUpdatesScreen> {
                       // Remove all region and district related UI sections
 
                       // Keep only this project selection section:
-                      FormSectionLabel(
+                      SectionLabel(
                         label: 'Select Project',
                         icon: Icons.work_outline,
                         isRequired: true,
@@ -2515,9 +2680,11 @@ class _SiteUpdatesScreenState extends State<SiteUpdatesScreen> {
                                           .toUpperCase();
                                   // Clear images when project changes
                                   selectedImages.clear();
+                                  inspectionNoteFiles.clear();
                                 } else {
                                   selectedProjectPhase = null;
                                   selectedImages.clear();
+                                  inspectionNoteFiles.clear();
                                 }
                               });
                             },
@@ -2585,7 +2752,7 @@ class _SiteUpdatesScreenState extends State<SiteUpdatesScreen> {
 
                       // Date Selection (Only for Pending)
                       if (isPendingSelected) ...[
-                        FormSectionLabel(
+                        SectionLabel(
                           label: 'Visit Date',
                           icon: Icons.calendar_month_outlined,
                           isRequired: true,
@@ -2653,7 +2820,7 @@ class _SiteUpdatesScreenState extends State<SiteUpdatesScreen> {
 
                       // Notes (Only for Pending)
                       if (isPendingSelected) ...[
-                        FormSectionLabel(
+                        SectionLabel(
                           label: 'Notes',
                           icon: Icons.notes_outlined,
                           isRequired: false,
@@ -2699,11 +2866,170 @@ class _SiteUpdatesScreenState extends State<SiteUpdatesScreen> {
                           ),
                         ),
                         SizedBox(height: 20),
+
+                        // Inspection Note Section
+                        SectionLabel(
+                          label: 'Inspection Note',
+                          icon: Icons.note_add_outlined,
+                          isRequired: false,
+                        ),
+                        GestureDetector(
+                          onTap: _addInspectionNoteImage,
+                          child: Container(
+                            width: double.infinity,
+                            padding: EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  Palette.primary.withOpacity(0.08),
+                                  Palette.accent.withOpacity(0.05),
+                                ],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                              border: Border.all(
+                                color: Palette.primary.withOpacity(0.3),
+                                width: 2,
+                                style: BorderStyle.solid,
+                              ),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  padding: EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: Palette.primary.withOpacity(0.1),
+                                    borderRadius: BorderRadius.circular(50),
+                                  ),
+                                  child: Icon(
+                                    Icons.attach_file_rounded,
+                                    size: 28,
+                                    color: Palette.primary,
+                                  ),
+                                ),
+                                SizedBox(height: 8),
+                                Text(
+                                  'Tap to add inspection note files',
+                                  style: TextStyle(
+                                    color: Palette.primary,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                SizedBox(height: 4),
+                                Text(
+                                  'Select a file (PDF, DOC, DOCX) ',
+                                  style: TextStyle(
+                                    color: Palette.textMuted,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                if (inspectionNoteFiles.isNotEmpty) ...[
+                                  SizedBox(height: 4),
+                                  Text(
+                                    '${inspectionNoteFiles.length}/1 file selected',
+                                    style: TextStyle(
+                                      color: Palette.primary,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (inspectionNoteFiles.isNotEmpty) ...[
+                          SizedBox(height: 16),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: inspectionNoteFiles.asMap().entries.map((entry) {
+                              final index = entry.key;
+                              final file = entry.value;
+                              final isImage = file.path.toLowerCase().endsWith('.jpg') ||
+                                  file.path.toLowerCase().endsWith('.jpeg') ||
+                                  file.path.toLowerCase().endsWith('.png');
+
+                              return Stack(
+                                children: [
+                                  Container(
+                                    width: 80,
+                                    height: 80,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: Palette.border),
+                                    ),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: isImage ? FutureBuilder<Uint8List>(
+                                        future: file.readAsBytes(),
+                                        builder: (context, snapshot) {
+                                          if (snapshot.hasData && snapshot.data != null) {
+                                            return Image.memory(
+                                              snapshot.data!,
+                                              width: 80,
+                                              height: 80,
+                                              fit: BoxFit.cover,
+                                            );
+                                          } else {
+                                            return Container(
+                                              color: Palette.scaffoldBackground,
+                                              child: Icon(Icons.image, size: 40, color: Palette.textMuted),
+                                            );
+                                          }
+                                        },
+                                      ) : Container(
+                                        color: Palette.scaffoldBackground,
+                                        child: Column(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            Icon(
+                                                file.path.toLowerCase().endsWith('.pdf') ? Icons.picture_as_pdf : Icons.insert_drive_file,
+                                                size: 30,
+                                                color: Palette.primary
+                                            ),
+                                            SizedBox(height: 4),
+                                            Padding(
+                                              padding: EdgeInsets.symmetric(horizontal: 4),
+                                              child: Text(
+                                                file.path.split('/').last,
+                                                style: TextStyle(fontSize: 10, color: Palette.textSecondary),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  Positioned(
+                                    top: -8,
+                                    right: -8,
+                                    child: IconButton(
+                                      icon: Icon(Icons.remove_circle, color: Palette.error),
+                                      onPressed: () {
+                                        setState(() {
+                                          inspectionNoteFiles.removeAt(index);
+                                        });
+                                      },
+                                    ),
+                                  ),
+                                ],
+                              );
+                            }).toList(),
+                          ),
+                        ],
+                        SizedBox(height: 20),
                       ],
                       SizedBox(height: 20),
 
                       // Images Section
-                      FormSectionLabel(
+                      SectionLabel(
                         label: 'Site Photos',
                         icon: Icons.photo_library_outlined,
                         isRequired: false,
@@ -2879,29 +3205,100 @@ class _SiteUpdatesScreenState extends State<SiteUpdatesScreen> {
                 SizedBox(height: 24),
 
                 // Submit Button
-                SiteVisitSubmitButton(
-                  isLoading: isLoading,
-                  isPendingSelected: isPendingSelected,
-                  userId: _userId,
-                  onPressed: () async {
-                    if (_userId == null) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('User not authenticated'),
-                          backgroundColor: Palette.error,
-                        ),
-                      );
-                      return;
-                    }
+                Container(
+                  width: double.infinity,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors:
+                      isLoading
+                          ? [Palette.textMuted, Palette.textMuted]
+                          : [Palette.primary, Palette.primaryLight],
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow:
+                    isLoading
+                        ? []
+                        : [
+                      BoxShadow(
+                        color: Palette.primary.withOpacity(0.4),
+                        blurRadius: 12,
+                        offset: Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap:
+                      isLoading
+                          ? null
+                          : () async {
+                        if (_userId == null) {
+                          ScaffoldMessenger.of(
+                            context,
+                          ).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'User not authenticated',
+                              ),
+                              backgroundColor: Palette.error,
+                            ),
+                          );
+                          return;
+                        }
 
-                    LocationPermission permission = await Geolocator.checkPermission();
-                    if (permission == LocationPermission.denied ||
-                        permission == LocationPermission.deniedForever) {
-                      _requestLocationPermission(context);
-                    } else {
-                      await _submitUpdate();
-                    }
-                  },
+                        LocationPermission permission =
+                        await Geolocator.checkPermission();
+                        if (permission ==
+                            LocationPermission.denied ||
+                            permission ==
+                                LocationPermission
+                                    .deniedForever) {
+                          _requestLocationPermission(context);
+                        } else {
+                          await _submitUpdate();
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(16),
+                      child: Center(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (isLoading)
+                              SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  color: Palette.textLight,
+                                ),
+                              )
+                            else
+                              Icon(
+                                Icons.add_location_alt_rounded,
+                                color: Palette.textLight,
+                                size: 24,
+                              ),
+                            SizedBox(width: 12),
+                            Text(
+                              isLoading
+                                  ? 'Submitting...'
+                                  : (isPendingSelected ? 'Add Site Visit' : 'Upload Photo'),
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                                color: Palette.textLight,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
 
                 SizedBox(height: 28),
@@ -2957,7 +3354,7 @@ class _SiteUpdatesScreenState extends State<SiteUpdatesScreen> {
                 ),
                 SizedBox(height: 16),
 
-                SiteVisitList(
+                RecentUpdatesList(
                   recentUpdates: recentUpdates,
                   allProjects: allProjects,
                   isPendingSelected: isPendingSelected,

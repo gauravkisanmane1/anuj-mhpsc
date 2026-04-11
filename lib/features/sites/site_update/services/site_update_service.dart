@@ -87,7 +87,6 @@ class SiteUpdateService {
     }
   }
 
-  // Submit Update
   Future<bool> submitUpdate({
     required String userId,
     required String visitDate,
@@ -95,6 +94,7 @@ class SiteUpdateService {
     required String location,
     required String projectId,
     required List<File> imageFiles,
+    required List<File> inspectionNoteFiles,
     required bool isPendingSelected,
   }) async {
     try {
@@ -126,6 +126,14 @@ class SiteUpdateService {
           imageFile.path,
         );
         request.files.add(multipartFile);
+      }
+
+      if (inspectionNoteFiles.isNotEmpty) {
+        var noteFile = await http.MultipartFile.fromPath(
+          'inspection_note',
+          inspectionNoteFiles.first.path,
+        );
+        request.files.add(noteFile);
       }
 
       final streamedResponse = await request.send();
